@@ -1511,9 +1511,10 @@ async def list_pending_invitations(limit: int = 20, ctx: Context = None) -> str:
         if ctx:
             await ctx.info(f"Récupération des invitations (limit={limit})...")
 
-        browser = await _get_browser()
-        scraper = InvitationScraper(browser.page)
-        invitations = await scraper.list_pending(limit=limit)
+        async def _do(browser: BrowserManager):
+            return await InvitationScraper(browser.page).list_pending(limit=limit)
+
+        invitations = await _with_browser_crash_retry(_do, what="list_pending_invitations")
 
         if not invitations:
             return "Aucune invitation en attente."
@@ -1629,9 +1630,10 @@ async def list_recent_conversations(limit: int = 20, ctx: Context = None) -> str
         if ctx:
             await ctx.info(f"Récupération des conversations (limit={limit})...")
 
-        browser = await _get_browser()
-        scraper = MessagingScraper(browser.page)
-        conversations = await scraper.list_recent(limit=limit)
+        async def _do(browser: BrowserManager):
+            return await MessagingScraper(browser.page).list_recent(limit=limit)
+
+        conversations = await _with_browser_crash_retry(_do, what="list_recent_conversations")
 
         if not conversations:
             return "Aucune conversation trouvée."
@@ -1673,9 +1675,12 @@ async def get_conversation(
         if ctx:
             await ctx.info(f"Lecture de la conversation {conversation_id}...")
 
-        browser = await _get_browser()
-        scraper = MessagingScraper(browser.page)
-        messages = await scraper.get_conversation(conversation_id, limit=limit)
+        async def _do(browser: BrowserManager):
+            return await MessagingScraper(browser.page).get_conversation(
+                conversation_id, limit=limit
+            )
+
+        messages = await _with_browser_crash_retry(_do, what="get_conversation")
 
         if not messages:
             return "Aucun message trouvé dans cette conversation."
