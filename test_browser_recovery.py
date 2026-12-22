@@ -37,6 +37,8 @@ for msg in (
     "Target closed",
     "Browser has been closed",
     "browserContext.newPage: Connection closed",
+    "Page.goto: Frame was detached",
+    "Locator.text_content: Frame was detached",
 ):
     check(repr(msg[:45]), is_recoverable_browser_error(RuntimeError(msg)))
 

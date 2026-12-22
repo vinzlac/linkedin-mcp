@@ -21,6 +21,9 @@ sys.path.insert(0, os.path.dirname(__file__))
 from linkedin_mcp import server
 
 CLOSED = "Locator.text_content: Target page, context or browser has been closed"
+# 2026-12-22 : lecture d'un post (ingestion par Hermes) et linkedin-sync, l'onglet restant
+# inutilisable d'un appel à l'autre.
+DETACHED = "Page.goto: Frame was detached"
 
 
 class FakePage:
@@ -56,7 +59,7 @@ class Harness:
         self.current = None
 
 
-def _scraper_failing_on_first_browser(method, result):
+def _scraper_failing_on_first_browser(method, result, error):
     """Classe de scraper dont `method` lève TargetClosed sur le navigateur n°1."""
 
     class FakeScraper:
@@ -65,7 +68,7 @@ def _scraper_failing_on_first_browser(method, result):
 
     async def impl(self, *args, **kwargs):
         if harness.current.n == 1:
-            raise RuntimeError(CLOSED)
+            raise RuntimeError(error)
         return result
 
     setattr(FakeScraper, method, impl)
@@ -80,7 +83,7 @@ class Item:
 harness = None
 
 
-def _run(tool, scraper_attr, method, **kwargs):
+def _run(tool, scraper_attr, method, error=CLOSED, **kwargs):
     global harness
     harness = Harness()
     saved = (
@@ -92,7 +95,7 @@ def _run(tool, scraper_attr, method, **kwargs):
     )
     server._get_browser = harness.get_browser
     server._close_browser_singleton = harness.close
-    setattr(server, scraper_attr, _scraper_failing_on_first_browser(method, [Item()]))
+    setattr(server, scraper_attr, _scraper_failing_on_first_browser(method, [Item()], error))
     server._browser_initialized = False  # pas de garage d'onglet dans le test
     try:
         return asyncio.run(tool(**kwargs))
@@ -125,6 +128,28 @@ def test_get_conversation_relaunches_and_retries_on_closed_page():
     _assert_retried(
         _run(server.get_conversation, "MessagingScraper", "get_conversation", conversation_id="c1", limit=5)
     )
+
+
+def test_scrape_post_relaunches_and_retries_on_closed_page():
+    _assert_retried(_run(server.scrape_post, "FeedScraper", "scrape_post_by_url", post_url="u"))
+
+
+def test_scrape_post_relaunches_and_retries_on_detached_frame():
+    _assert_retried(_run(server.scrape_post, "FeedScraper", "scrape_post_by_url", error=DETACHED, post_url="u"))
+
+
+def test_list_recent_conversations_retries_on_detached_frame():
+    _assert_retried(_run(server.list_recent_conversations, "MessagingScraper", "list_recent", error=DETACHED, limit=5))
+
+
+def test_scrape_post_does_not_retry_on_application_error():
+    try:
+        _run(server.scrape_post, "FeedScraper", "scrape_post_by_url", error="Post introuvable", post_url="u")
+    except RuntimeError as exc:
+        assert "Post introuvable" in str(exc), exc
+    else:
+        raise AssertionError("l'erreur applicative devait remonter")
+    assert harness.closed == 0 and harness.launched == 1
 
 
 if __name__ == "__main__":

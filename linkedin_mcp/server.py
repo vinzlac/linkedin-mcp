@@ -1242,9 +1242,10 @@ async def scrape_post(post_url: str, ctx: Context = None) -> str:
         if ctx:
             await ctx.info(f"Scraping du post : {post_url}")
 
-        browser = await _get_browser()
-        scraper = FeedScraper(browser.page)
-        posts = await scraper.scrape_post_by_url(post_url)
+        async def _do(browser: BrowserManager):
+            return await FeedScraper(browser.page).scrape_post_by_url(post_url)
+
+        posts = await _with_browser_crash_retry(_do, what="scrape_post")
 
         if not posts:
             return "Aucun post trouvé pour cette URL."

@@ -32,6 +32,7 @@ _RECOVERABLE_ERROR_MARKERS = (
     "connection closed",
     "websocket error",
     "execution context was destroyed",
+    "frame was detached",
 )
 
 
