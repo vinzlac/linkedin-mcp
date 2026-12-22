@@ -36,7 +36,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: app
-          image: ghcr.io/vinzlac/linkedin-mcp:0419c8e6fe4efac2b2d6bbac16a169e9ab8f1689
+          image: ghcr.io/vinzlac/linkedin-mcp:c54370eb3f5f60b0d41fd33fb596159d52c51a47
           imagePullPolicy: Always
           ports:
             - name: http
