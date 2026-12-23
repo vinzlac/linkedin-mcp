@@ -20,6 +20,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from linkedin_mcp import server
 
+server.settings.LINKEDIN_CDP_URL = ""  # jamais le vrai Chromium depuis un test
+
 CLOSED = "Locator.text_content: Target page, context or browser has been closed"
 # 2026-12-22 : lecture d'un post (ingestion par Hermes) et linkedin-sync, l'onglet restant
 # inutilisable d'un appel à l'autre.

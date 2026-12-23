@@ -28,6 +28,7 @@ from .linkedin.repost import (
 from .linkedin.repost_ui import RepostUI, RepostUIError
 from .linkedin.like_ui import LikeUI, LikeUIError, AlreadyLikedError
 from .linkedin.browser_recovery import is_recoverable_browser_error
+from .linkedin.tab_journal import log_chromium_tabs, log_shared_tab_id, watch as watch_tab
 from .linkedin.reader import PostReader
 from .linkedin.reader_legacy import PostReaderLegacy
 from .callback_server import LinkedInCallbackServer
@@ -403,6 +404,7 @@ async def _close_browser_singleton() -> None:
     for sess in _feed_sessions.pop_all():
         await _close_feed_session_page(sess)
     if _browser_manager is not None:
+        logger.info("Journal onglet : fermeture demandée par linkedin-mcp")
         try:
             await _browser_manager.close()
         except Exception:
@@ -470,6 +472,7 @@ async def _get_browser() -> BrowserManager:
         logger.warning(
             "Navigateur Playwright mis en cache mort/déconnecté — relance automatique"
         )
+        await log_chromium_tabs(settings.LINKEDIN_CDP_URL or None, "à la panne (sonde)")
         await _close_browser_singleton()
 
     session_path = settings.LINKEDIN_SESSION_PATH
@@ -493,6 +496,9 @@ async def _get_browser() -> BrowserManager:
         raise _playwright_start_error(exc) from exc
     record_session_seed(getattr(_browser_manager, "session_seeded", False))
     _browser_initialized = True
+    watch_tab(_browser_manager)
+    await log_shared_tab_id(_browser_manager)
+    await log_chromium_tabs(cdp_url, "au démarrage")
     if getattr(_browser_manager, "session_seeded", False):
         logger.warning(
             "Navigateur initialisé : session LinkedIn AMORCÉE depuis %s "
@@ -521,6 +527,8 @@ async def _with_browser_crash_retry(action, *, what: str):
             what,
             exc,
         )
+        # Avant toute fermeture de notre part, sinon on ne saurait plus qui a fermé l'onglet.
+        await log_chromium_tabs(settings.LINKEDIN_CDP_URL or None, "à la panne")
         await _close_browser_singleton()
         browser = await _get_browser()
         return await action(browser)
